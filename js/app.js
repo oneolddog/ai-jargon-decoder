@@ -24,6 +24,7 @@
   // 运行时 UI 状态
   let persisted = Storage.loadState();
   const uiState = {
+    activeView: 'learn', // 'learn' | 'advisor'
     searchQuery: '',
     activeCategory: 'all', // 'all' | category.id
     activeStatus: 'all', // 'all' | 'unlearned' | 'fuzzy' | 'mastered' | 'wrong'
@@ -36,6 +37,11 @@
 
   // DOM 引用
   const els = {
+    navLearnBtn: document.getElementById('navLearnBtn'),
+    navAdvisorBtn: document.getElementById('navAdvisorBtn'),
+    learnView: document.getElementById('learnView'),
+    advisorView: document.getElementById('advisorView'),
+
     themeToggleBtn: document.getElementById('themeToggleBtn'),
     themeIcon: document.getElementById('themeIcon'),
     themeLabel: document.getElementById('themeLabel'),
@@ -417,6 +423,37 @@
     if (uiState.openConceptId) {
       renderDrawerContent(uiState.openConceptId);
     }
+    if (window.ScenarioSimulator) {
+      window.ScenarioSimulator.render();
+    }
+  }
+
+  // =========================================================================
+  // 顶部视图切换（📚 词条学习 <-> 🧭 方案选型）
+  // =========================================================================
+  function switchView(viewName) {
+    if (viewName !== 'learn' && viewName !== 'advisor') return;
+    uiState.activeView = viewName;
+
+    const isLearn = viewName === 'learn';
+    els.learnView.classList.toggle('hidden', !isLearn);
+    els.advisorView.classList.toggle('hidden', isLearn);
+
+    els.navLearnBtn.classList.toggle('active', isLearn);
+    els.navLearnBtn.setAttribute('aria-selected', String(isLearn));
+    els.navAdvisorBtn.classList.toggle('active', !isLearn);
+    els.navAdvisorBtn.setAttribute('aria-selected', String(!isLearn));
+
+    if (!isLearn && window.ScenarioSimulator) {
+      window.ScenarioSimulator.render();
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function jumpToConceptFromAdvisor(conceptId) {
+    if (!conceptMap.has(conceptId)) return;
+    switchView('learn');
+    openDrawer(conceptId, { pushHistory: false });
   }
 
   // =========================================================================
@@ -612,17 +649,25 @@
   // 事件绑定
   // =========================================================================
   function bindEvents() {
+    // 顶部视图切换
+    [els.navLearnBtn, els.navAdvisorBtn].forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-switch-view');
+        switchView(target);
+      });
+    });
+
     // 主题切换
     els.themeToggleBtn.addEventListener('click', toggleTheme);
 
     // 重置进度
     els.resetProgressBtn.addEventListener('click', () => {
-      const ok = window.confirm('确定要清空所有本地学习进度和错题记录吗？此操作无法撤销。');
+      const ok = window.confirm('确定要清空所有本地学习进度、错题和选型闯关记录吗？此操作无法撤销。');
       if (!ok) return;
       persisted = Storage.resetProgress(persisted);
       uiState.activeStatus = 'all';
       renderAll();
-      showToast('已重置本地学习进度与错题记录');
+      showToast('已重置全部本地学习与闯关记录');
     });
 
     // 仪表盘快捷状态点击
@@ -771,6 +816,7 @@
 
       if (
         e.key === '/' &&
+        uiState.activeView === 'learn' &&
         !uiState.openConceptId &&
         document.activeElement !== els.searchInput &&
         !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)
@@ -784,5 +830,15 @@
   // 启动应用
   initTheme();
   bindEvents();
+  if (window.ScenarioSimulator) {
+    window.ScenarioSimulator.init({
+      getState: () => persisted,
+      setState: (next) => {
+        persisted = next;
+      },
+      onJumpToConcept: jumpToConceptFromAdvisor,
+      showToast
+    });
+  }
   renderAll();
 })();
