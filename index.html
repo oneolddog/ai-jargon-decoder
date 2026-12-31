@@ -26,6 +26,15 @@
           </div>
         </div>
 
+        <nav class="nav-switcher" role="tablist" aria-label="切换功能板块">
+          <button type="button" id="navLearnBtn" class="nav-switch-btn active" role="tab" aria-selected="true" data-switch-view="learn">
+            <span>📚</span> 词条学习
+          </button>
+          <button type="button" id="navAdvisorBtn" class="nav-switch-btn" role="tab" aria-selected="false" data-switch-view="advisor">
+            <span>🧭</span> 方案选型
+          </button>
+        </nav>
+
         <div class="topbar-actions">
           <button type="button" id="themeToggleBtn" class="icon-btn" title="切换浅色/深色护眼模式" aria-label="切换浅色或深色模式">
             <span id="themeIcon" class="btn-icon" aria-hidden="true"></span>
@@ -43,6 +52,8 @@
     </header>
 
     <main class="container main-content">
+      <!-- ==================== 视图一：词条学习（原有完整功能） ==================== -->
+      <div id="learnView">
       <!-- 1. 顶部仪表盘 -->
       <section class="dashboard" aria-label="学习总进度仪表盘">
         <div class="dashboard-progress-panel">
@@ -144,12 +155,78 @@
         <p id="emptyStateDesc">换个大白话关键词，或清空当前的筛选条件试试看。</p>
         <button type="button" id="clearAllFiltersBtn" class="btn-primary">重置全部筛选</button>
       </section>
+      </div>
+
+      <!-- ==================== 视图二：AI 方案选型对比器（实战决策模拟器） ==================== -->
+      <div id="advisorView" class="advisor-view hidden">
+        <section class="advisor-hero">
+          <div class="advisor-hero-main">
+            <span class="eyebrow">实战架构决策模拟器 · 花最少的钱办最大的事</span>
+            <h2 class="advisor-hero-title">🧭 AI 方案选型对比器</h2>
+            <p class="advisor-hero-desc">
+              遇到真实业务需求别再靠猜！先用 10 个一线场景练出架构师直觉，再对照下方全景矩阵一眼看透「纯提示词 / 工作流 / RAG / 微调 / Agent」该怎么选。
+            </p>
+            <div class="advisor-quick-actions">
+              <button type="button" id="jumpToChallengeBtn" class="btn-primary btn-sm">🎯 实战场景闯关</button>
+              <button type="button" id="jumpToMatrixBtn" class="btn-ghost-sm">📊 查看五大方案对比表</button>
+            </div>
+          </div>
+
+          <div class="advisor-score-card">
+            <div class="advisor-score-row">
+              <div>
+                <span class="stat-label">已闯关进度</span>
+                <strong id="advisorCompletedCount" class="advisor-score-val">0 / 10</strong>
+              </div>
+              <div class="advisor-score-right">
+                <span class="stat-label">当前选对</span>
+                <strong id="advisorCorrectCount" class="advisor-score-val score-green">0 题</strong>
+              </div>
+            </div>
+            <div class="progress-track">
+              <div id="advisorProgressBar" class="progress-fill-mastered" style="width: 0%"></div>
+            </div>
+            <div class="advisor-score-foot">
+              <span>闯关战绩自动保存在本地</span>
+              <button type="button" id="resetScenarioBtn" class="text-action-btn">重置闯关</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 模式 A：真实业务场景闯关 -->
+        <section id="advisorChallengeSection" class="advisor-section">
+          <div class="advisor-section-head">
+            <div>
+              <span class="module-stage-badge accent-indigo">模式 A · 实战闯关</span>
+              <h3 class="module-title">真实业务场景选型挑战</h3>
+              <p class="module-subtitle">选出最具性价比的最优架构，立刻查看“老司机复盘”与其它方案的致命硬伤</p>
+            </div>
+          </div>
+
+          <div id="scenarioStepper" class="scenario-stepper" aria-label="切换闯关场景"></div>
+          <div id="scenarioCardContainer"></div>
+        </section>
+
+        <!-- 模式 B：五大主流方案全景对比矩阵 -->
+        <section id="advisorMatrixSection" class="advisor-section">
+          <div class="advisor-section-head">
+            <div>
+              <span class="module-stage-badge accent-teal">模式 B · 全景速查</span>
+              <h3 class="module-title">五大主流方案全景对比矩阵</h3>
+              <p class="module-subtitle">一张表看透成本、难度、防幻觉、更新成本与核心避坑点（点击方案名可直达词条详解）</p>
+            </div>
+          </div>
+
+          <div id="matrixDesktopContainer" class="matrix-desktop-only"></div>
+          <div id="matrixMobileContainer" class="matrix-mobile-only"></div>
+        </section>
+      </div>
     </main>
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <span>知识库文件独立存放于 <code>data/concepts.js</code>，随时可直接扩充词条</span>
-        <span>所有学习进度与错题记录仅保存在当前浏览器 <code>localStorage</code></span>
+        <span>知识库独立存放于 <code>data/concepts.js</code> 与 <code>data/scenarios.js</code>，随时可直接扩充</span>
+        <span>所有学习进度、错题与闯关记录仅保存在当前浏览器 <code>localStorage</code></span>
       </div>
     </footer>
   </div>
@@ -285,7 +362,9 @@
 
   <!-- 独立数据文件优先加载，确保数据与视图完全解耦 -->
   <script src="data/concepts.js"></script>
+  <script src="data/scenarios.js"></script>
   <script src="js/storage.js"></script>
+  <script src="js/simulator.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
