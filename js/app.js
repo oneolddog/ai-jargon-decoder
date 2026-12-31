@@ -24,11 +24,12 @@
   // 运行时 UI 状态
   let persisted = Storage.loadState();
   const uiState = {
-    activeView: 'learn', // 'learn' | 'advisor'
+    activeView: 'learn', // 'learn' | 'advisor' | 'quiz'
     searchQuery: '',
     activeCategory: 'all', // 'all' | category.id
     activeStatus: 'all', // 'all' | 'unlearned' | 'fuzzy' | 'mastered' | 'wrong'
     openConceptId: null,
+    activeQuizIdx: 0,
     drawerHistory: [] // 关联跳转历史栈
   };
 
@@ -39,8 +40,11 @@
   const els = {
     navLearnBtn: document.getElementById('navLearnBtn'),
     navAdvisorBtn: document.getElementById('navAdvisorBtn'),
+    navQuizBtn: document.getElementById('navQuizBtn'),
+    navWrongBadge: document.getElementById('navWrongBadge'),
     learnView: document.getElementById('learnView'),
     advisorView: document.getElementById('advisorView'),
+    quizView: document.getElementById('quizView'),
 
     themeToggleBtn: document.getElementById('themeToggleBtn'),
     themeIcon: document.getElementById('themeIcon'),
@@ -87,10 +91,14 @@
     primaryExplainIcon: document.getElementById('primaryExplainIcon'),
     primaryExplainTitle: document.getElementById('primaryExplainTitle'),
     primaryExplainBody: document.getElementById('primaryExplainBody'),
+    drawerExampleCard: document.getElementById('drawerExampleCard'),
+    drawerExample: document.getElementById('drawerExample'),
     drawerPractical: document.getElementById('drawerPractical'),
     drawerMyth: document.getElementById('drawerMyth'),
     drawerRelatedList: document.getElementById('drawerRelatedList'),
 
+    quizBadgeLabel: document.getElementById('quizBadgeLabel'),
+    drawerQuizTabs: document.getElementById('drawerQuizTabs'),
     quizStatusPill: document.getElementById('quizStatusPill'),
     quizQuestion: document.getElementById('quizQuestion'),
     quizOptions: document.getElementById('quizOptions'),
@@ -142,8 +150,23 @@
   }
 
   function isConceptWrong(conceptId) {
-    const rec = persisted.quizRecords[conceptId];
-    return Boolean(rec && rec.hasWrong);
+    const concept = conceptMap.get(conceptId);
+    const quizzes = Storage.getConceptQuizzes(concept);
+    return quizzes.some((q) => {
+      const rec = persisted.questionRecords[q.id];
+      return Boolean(rec && rec.inWrongBook);
+    });
+  }
+
+  function getTotalWrongQuestionCount() {
+    let count = 0;
+    CONCEPTS.forEach((concept) => {
+      Storage.getConceptQuizzes(concept).forEach((q) => {
+        const rec = persisted.questionRecords[q.id];
+        if (rec && rec.inWrongBook) count += 1;
+      });
+    });
+    return count;
   }
 
   // =========================================================================
@@ -272,6 +295,11 @@
       const target = card.getAttribute('data-quick-status');
       card.classList.toggle('active-filter', uiState.activeStatus === target);
     });
+
+    // 同步顶部「🎯 综合刷题」错题数量角标
+    const totalWrongQuestions = getTotalWrongQuestionCount();
+    els.navWrongBadge.textContent = String(totalWrongQuestions);
+    els.navWrongBadge.classList.toggle('hidden', totalWrongQuestions === 0);
   }
 
   // =========================================================================
@@ -341,6 +369,8 @@
     const meta = STATUS_META[status];
     const hasWrong = isConceptWrong(concept.id);
     const relatedCount = (concept.relatedIds || []).filter((id) => conceptMap.has(id)).length;
+    const quizCount = Storage.getConceptQuizzes(concept).length;
+    const isUpgraded = Boolean(concept.example && quizCount >= 3);
     const q = uiState.searchQuery;
 
     return `
@@ -351,6 +381,7 @@
               <i class="dot ${meta.dotClass}"></i>
               ${meta.label}
             </span>
+            ${isUpgraded ? '<span class="upgraded-badge">深度精讲</span>' : ''}
             ${hasWrong ? '<span class="wrong-badge">小测曾错</span>' : ''}
           </div>
         </div>
@@ -364,7 +395,7 @@
         <p class="card-analogy-preview">${highlightText(concept.analogy, q)}</p>
 
         <div class="card-footer">
-          <span>关联 ${relatedCount} 个概念 · 含小测</span>
+          <span>关联 ${relatedCount} 个概念 · 含 ${quizCount} 题</span>
           <span class="card-cta">点击破译 →</span>
         </div>
       </button>
@@ -426,31 +457,43 @@
     if (window.ScenarioSimulator) {
       window.ScenarioSimulator.render();
     }
+    if (window.QuizBank) {
+      window.QuizBank.render();
+    }
   }
 
   // =========================================================================
-  // 顶部视图切换（📚 词条学习 <-> 🧭 方案选型）
+  // 顶部视图切换（📚 词条学习 <-> 🧭 方案选型 <-> 🎯 综合刷题）
   // =========================================================================
   function switchView(viewName) {
-    if (viewName !== 'learn' && viewName !== 'advisor') return;
+    if (!['learn', 'advisor', 'quiz'].includes(viewName)) return;
     uiState.activeView = viewName;
 
     const isLearn = viewName === 'learn';
+    const isAdvisor = viewName === 'advisor';
+    const isQuiz = viewName === 'quiz';
+
     els.learnView.classList.toggle('hidden', !isLearn);
-    els.advisorView.classList.toggle('hidden', isLearn);
+    els.advisorView.classList.toggle('hidden', !isAdvisor);
+    els.quizView.classList.toggle('hidden', !isQuiz);
 
     els.navLearnBtn.classList.toggle('active', isLearn);
     els.navLearnBtn.setAttribute('aria-selected', String(isLearn));
-    els.navAdvisorBtn.classList.toggle('active', !isLearn);
-    els.navAdvisorBtn.setAttribute('aria-selected', String(!isLearn));
+    els.navAdvisorBtn.classList.toggle('active', isAdvisor);
+    els.navAdvisorBtn.setAttribute('aria-selected', String(isAdvisor));
+    els.navQuizBtn.classList.toggle('active', isQuiz);
+    els.navQuizBtn.setAttribute('aria-selected', String(isQuiz));
 
-    if (!isLearn && window.ScenarioSimulator) {
+    if (isAdvisor && window.ScenarioSimulator) {
       window.ScenarioSimulator.render();
+    }
+    if (isQuiz && window.QuizBank) {
+      window.QuizBank.render();
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function jumpToConceptFromAdvisor(conceptId) {
+  function jumpToConceptFromExternal(conceptId) {
     if (!conceptMap.has(conceptId)) return;
     switchView('learn');
     openDrawer(conceptId, { pushHistory: false });
@@ -469,6 +512,7 @@
     }
 
     uiState.openConceptId = conceptId;
+    uiState.activeQuizIdx = 0;
     renderDrawerContent(conceptId);
 
     clearTimeout(drawerCloseTimer);
@@ -537,8 +581,16 @@
       els.primaryExplainBody.textContent = concept.analogy;
     } else {
       els.primaryExplainIcon.textContent = '⚙️';
-      els.primaryExplainTitle.textContent = '底层原理解析（硬核进阶版）';
+      els.primaryExplainTitle.textContent = '底层拆解 1-2-3（硬核进阶版）';
       els.primaryExplainBody.textContent = concept.deepDive;
+    }
+
+    // 真实案例演示卡片（如已深度加厚则展示）
+    if (concept.example) {
+      els.drawerExample.textContent = concept.example;
+      els.drawerExampleCard.classList.remove('hidden');
+    } else {
+      els.drawerExampleCard.classList.add('hidden');
     }
 
     els.drawerPractical.textContent = concept.practicalValue;
@@ -579,10 +631,47 @@
   }
 
   function renderQuiz(concept) {
-    const quiz = concept.quiz;
-    const record = persisted.quizRecords[concept.id];
+    const quizzes = Storage.getConceptQuizzes(concept);
+    if (quizzes.length === 0) return;
+    if (uiState.activeQuizIdx >= quizzes.length) uiState.activeQuizIdx = 0;
+
+    const quiz = quizzes[uiState.activeQuizIdx];
+    const record = persisted.questionRecords[quiz.id];
     const hasAnswered =
       record && typeof record.selectedIndex === 'number' && record.selectedIndex >= 0;
+
+    els.quizBadgeLabel.textContent =
+      quizzes.length > 1
+        ? `随堂小测 · 第 ${uiState.activeQuizIdx + 1}/${quizzes.length} 题（${quiz.type}）`
+        : '随堂小测';
+
+    // 多题切换标签
+    if (quizzes.length > 1) {
+      els.drawerQuizTabs.classList.remove('hidden');
+      els.drawerQuizTabs.innerHTML = quizzes
+        .map((qItem, idx) => {
+          const qRec = persisted.questionRecords[qItem.id];
+          let stateDot = 'dot-unlearned';
+          if (qRec && qRec.isCorrect === true) stateDot = 'dot-mastered';
+          else if (qRec && qRec.inWrongBook) stateDot = 'dot-wrong';
+          return `
+            <button
+              type="button"
+              class="drawer-quiz-tab ${idx === uiState.activeQuizIdx ? 'active' : ''}"
+              data-switch-drawer-quiz="${idx}"
+              role="tab"
+              aria-selected="${idx === uiState.activeQuizIdx}"
+            >
+              <i class="dot ${stateDot}"></i>
+              <span>${idx + 1}. ${escapeHtml(qItem.type)}</span>
+            </button>
+          `;
+        })
+        .join('');
+    } else {
+      els.drawerQuizTabs.classList.add('hidden');
+      els.drawerQuizTabs.innerHTML = '';
+    }
 
     els.quizQuestion.textContent = quiz.question;
 
@@ -650,7 +739,7 @@
   // =========================================================================
   function bindEvents() {
     // 顶部视图切换
-    [els.navLearnBtn, els.navAdvisorBtn].forEach((btn) => {
+    [els.navLearnBtn, els.navAdvisorBtn, els.navQuizBtn].forEach((btn) => {
       btn.addEventListener('click', () => {
         const target = btn.getAttribute('data-switch-view');
         switchView(target);
@@ -740,6 +829,7 @@
       if (uiState.drawerHistory.length === 0) return;
       const prevId = uiState.drawerHistory.pop();
       uiState.openConceptId = prevId;
+      uiState.activeQuizIdx = 0;
       renderDrawerContent(prevId);
       els.drawerBody.scrollTop = 0;
     });
@@ -764,6 +854,15 @@
       openDrawer(targetId, { pushHistory: true });
     });
 
+    // 抽屉内多题切换
+    els.drawerQuizTabs.addEventListener('click', (e) => {
+      const tab = e.target.closest('[data-switch-drawer-quiz]');
+      if (!tab || !uiState.openConceptId) return;
+      uiState.activeQuizIdx = Number(tab.getAttribute('data-switch-drawer-quiz'));
+      const concept = conceptMap.get(uiState.openConceptId);
+      if (concept) renderQuiz(concept);
+    });
+
     // 随堂小测作答
     els.quizOptions.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-quiz-option]');
@@ -771,16 +870,24 @@
       const concept = conceptMap.get(uiState.openConceptId);
       if (!concept) return;
 
+      const quizzes = Storage.getConceptQuizzes(concept);
+      const quiz = quizzes[uiState.activeQuizIdx];
+      if (!quiz) return;
+
       const selectedIndex = Number(btn.getAttribute('data-quiz-option'));
-      const isCorrect = selectedIndex === concept.quiz.correctIndex;
-      persisted = Storage.recordQuizAnswer(persisted, concept.id, selectedIndex, isCorrect);
+      const isCorrect = selectedIndex === quiz.correctIndex;
+      persisted = Storage.recordQuestionAnswer(persisted, quiz.id, selectedIndex, isCorrect);
       renderAll();
     });
 
     // 再测一次
     els.quizRetryBtn.addEventListener('click', () => {
       if (!uiState.openConceptId) return;
-      persisted = Storage.clearQuizAttempt(persisted, uiState.openConceptId);
+      const concept = conceptMap.get(uiState.openConceptId);
+      const quizzes = Storage.getConceptQuizzes(concept);
+      const quiz = quizzes[uiState.activeQuizIdx];
+      if (!quiz) return;
+      persisted = Storage.clearQuestionAttempt(persisted, quiz.id);
       renderDrawerContent(uiState.openConceptId);
     });
 
@@ -836,7 +943,22 @@
       setState: (next) => {
         persisted = next;
       },
-      onJumpToConcept: jumpToConceptFromAdvisor,
+      onJumpToConcept: jumpToConceptFromExternal,
+      showToast
+    });
+  }
+  if (window.QuizBank) {
+    window.QuizBank.init({
+      getState: () => persisted,
+      setState: (next) => {
+        persisted = next;
+      },
+      onJumpToConcept: jumpToConceptFromExternal,
+      onDataChanged: () => {
+        renderDashboard();
+        renderFilters();
+        renderConceptSections();
+      },
       showToast
     });
   }
