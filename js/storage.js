@@ -1,6 +1,6 @@
 /**
  * 本地持久化存储模块（基于浏览器 localStorage，无需后端）
- * 负责保存：词条掌握状态、随堂小测与错题记录、浅色/深色主题、默认阅读模式
+ * 负责保存：词条掌握状态、一词多题答题与错题本记录、方案选型闯关战绩、主题与阅读偏好
  */
 
 (function () {
@@ -9,10 +9,14 @@
   const DEFAULT_STATE = {
     // { [conceptId]: 'unlearned' | 'fuzzy' | 'mastered' }
     statuses: {},
-    // { [conceptId]: { selectedIndex: number, isCorrect: boolean, wrongCount: number, hasWrong: boolean, updatedAt: number } }
+    // 兼容旧版单题结构（自动迁移到 questionRecords）
     quizRecords: {},
-    // { [scenarioId]: { selectedOptionId: string, isCorrect: boolean, attempts: number, updatedAt: number } }
+    // 新版一词多题与错题本：{ [questionId]: { selectedIndex, isCorrect, wrongCount, inWrongBook, updatedAt } }
+    questionRecords: {},
+    // 方案选型模拟器：{ [scenarioId]: { selectedOptionId, isCorrect, attempts, updatedAt } }
     scenarioRecords: {},
+    // 错题本答对后是否自动移出
+    autoRemoveWrong: true,
     // 'light' | 'dark'
     theme: null,
     // 'plain' | 'deep'
@@ -22,30 +26,85 @@
   function safeParse(raw) {
     try {
       const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_STATE };
+      if (!parsed || typeof parsed !== 'object') {
+        return {
+          ...DEFAULT_STATE,
+          statuses: {},
+          quizRecords: {},
+          questionRecords: {},
+          scenarioRecords: {}
+        };
+      }
+
+      const legacyQuizRecords =
+        parsed.quizRecords && typeof parsed.quizRecords === 'object' ? parsed.quizRecords : {};
+      const questionRecords =
+        parsed.questionRecords && typeof parsed.questionRecords === 'object'
+          ? { ...parsed.questionRecords }
+          : {};
+
+      // 向后兼容：把旧版单题记录平滑迁移到 `${conceptId}-q1`
+      Object.keys(legacyQuizRecords).forEach((conceptId) => {
+        const qid = `${conceptId}-q1`;
+        if (!questionRecords[qid]) {
+          const old = legacyQuizRecords[conceptId];
+          if (old && typeof old === 'object') {
+            questionRecords[qid] = {
+              selectedIndex: typeof old.selectedIndex === 'number' ? old.selectedIndex : null,
+              isCorrect: typeof old.isCorrect === 'boolean' ? old.isCorrect : null,
+              wrongCount: Number(old.wrongCount) || 0,
+              inWrongBook: Boolean(old.hasWrong),
+              updatedAt: old.updatedAt || Date.now()
+            };
+          }
+        }
+      });
+
       return {
         statuses: parsed.statuses && typeof parsed.statuses === 'object' ? parsed.statuses : {},
-        quizRecords:
-          parsed.quizRecords && typeof parsed.quizRecords === 'object' ? parsed.quizRecords : {},
+        quizRecords: legacyQuizRecords,
+        questionRecords,
         scenarioRecords:
           parsed.scenarioRecords && typeof parsed.scenarioRecords === 'object'
             ? parsed.scenarioRecords
             : {},
+        autoRemoveWrong:
+          typeof parsed.autoRemoveWrong === 'boolean' ? parsed.autoRemoveWrong : true,
         theme: parsed.theme === 'dark' || parsed.theme === 'light' ? parsed.theme : null,
         readingMode: parsed.readingMode === 'deep' ? 'deep' : 'plain'
       };
     } catch {
-      return { ...DEFAULT_STATE };
+      return {
+        ...DEFAULT_STATE,
+        statuses: {},
+        quizRecords: {},
+        questionRecords: {},
+        scenarioRecords: {}
+      };
     }
   }
 
   function loadState() {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (!raw) return { ...DEFAULT_STATE, statuses: {}, quizRecords: {}, scenarioRecords: {} };
+      if (!raw) {
+        return {
+          ...DEFAULT_STATE,
+          statuses: {},
+          quizRecords: {},
+          questionRecords: {},
+          scenarioRecords: {}
+        };
+      }
       return safeParse(raw);
     } catch {
-      return { ...DEFAULT_STATE, statuses: {}, quizRecords: {}, scenarioRecords: {} };
+      return {
+        ...DEFAULT_STATE,
+        statuses: {},
+        quizRecords: {},
+        questionRecords: {},
+        scenarioRecords: {}
+      };
     }
   }
 
@@ -55,6 +114,33 @@
     } catch (err) {
       console.warn('无法写入 localStorage:', err);
     }
+  }
+
+  function getConceptQuizzes(concept) {
+    if (!concept) return [];
+    if (Array.isArray(concept.quizzes) && concept.quizzes.length > 0) {
+      return concept.quizzes.map((q, idx) => ({
+        id: q.id || `${concept.id}-q${idx + 1}`,
+        type: q.type || '场景实战',
+        question: q.question,
+        options: q.options,
+        correctIndex: q.correctIndex,
+        explanation: q.explanation
+      }));
+    }
+    if (concept.quiz) {
+      return [
+        {
+          id: `${concept.id}-q1`,
+          type: '场景实战',
+          question: concept.quiz.question,
+          options: concept.quiz.options,
+          correctIndex: concept.quiz.correctIndex,
+          explanation: concept.quiz.explanation
+        }
+      ];
+    }
+    return [];
   }
 
   function getStatus(state, conceptId) {
@@ -75,54 +161,108 @@
     return next;
   }
 
-  function recordQuizAnswer(state, conceptId, selectedIndex, isCorrect) {
-    const prev = state.quizRecords[conceptId] || {
+  /**
+   * 记录任意一道题的作答结果（同时服务详情抽屉随堂测 & 综合刷题）
+   * options.autoRemoveIfCorrect: 答对时是否自动移出错题本（默认读取 state.autoRemoveWrong）
+   */
+  function recordQuestionAnswer(state, questionId, selectedIndex, isCorrect, options = {}) {
+    const prev = state.questionRecords[questionId] || {
       wrongCount: 0,
-      hasWrong: false
+      inWrongBook: false
     };
+
+    const shouldAutoRemove =
+      typeof options.autoRemoveIfCorrect === 'boolean'
+        ? options.autoRemoveIfCorrect
+        : state.autoRemoveWrong;
+
+    let nextInWrongBook = prev.inWrongBook;
+    if (!isCorrect) {
+      nextInWrongBook = true;
+    } else if (shouldAutoRemove) {
+      nextInWrongBook = false;
+    }
 
     const nextRecord = {
       selectedIndex,
       isCorrect,
       wrongCount: isCorrect ? prev.wrongCount : prev.wrongCount + 1,
-      // 如果答错则进入错题本；若之后答对则移出当前错题本（同时保留历史 wrongCount）
-      hasWrong: !isCorrect,
+      inWrongBook: nextInWrongBook,
       updatedAt: Date.now()
     };
 
     const next = {
       ...state,
-      quizRecords: {
-        ...state.quizRecords,
-        [conceptId]: nextRecord
+      questionRecords: {
+        ...state.questionRecords,
+        [questionId]: nextRecord
       }
     };
     saveState(next);
     return next;
   }
 
-  function clearQuizAttempt(state, conceptId) {
-    const prev = state.quizRecords[conceptId];
+  function clearQuestionAttempt(state, questionId) {
+    const prev = state.questionRecords[questionId];
     if (!prev) return state;
-    const nextRecords = { ...state.quizRecords };
-    nextRecords[conceptId] = {
-      ...prev,
-      selectedIndex: null,
-      isCorrect: null
+    const next = {
+      ...state,
+      questionRecords: {
+        ...state.questionRecords,
+        [questionId]: {
+          ...prev,
+          selectedIndex: null,
+          isCorrect: null
+        }
+      }
     };
-    const next = { ...state, quizRecords: nextRecords };
     saveState(next);
     return next;
   }
 
-  function setTheme(state, theme) {
-    const next = { ...state, theme };
+  function setWrongBookMembership(state, questionId, inWrongBook) {
+    const prev = state.questionRecords[questionId] || {
+      selectedIndex: null,
+      isCorrect: null,
+      wrongCount: inWrongBook ? 1 : 0,
+      inWrongBook: false
+    };
+    const next = {
+      ...state,
+      questionRecords: {
+        ...state.questionRecords,
+        [questionId]: {
+          ...prev,
+          inWrongBook: Boolean(inWrongBook),
+          updatedAt: Date.now()
+        }
+      }
+    };
     saveState(next);
     return next;
   }
 
-  function setReadingMode(state, readingMode) {
-    const next = { ...state, readingMode };
+  function setAutoRemoveWrong(state, enabled) {
+    const next = {
+      ...state,
+      autoRemoveWrong: Boolean(enabled)
+    };
+    saveState(next);
+    return next;
+  }
+
+  function clearAllWrongBook(state) {
+    const nextRecords = {};
+    Object.keys(state.questionRecords).forEach((qid) => {
+      nextRecords[qid] = {
+        ...state.questionRecords[qid],
+        inWrongBook: false
+      };
+    });
+    const next = {
+      ...state,
+      questionRecords: nextRecords
+    };
     saveState(next);
     return next;
   }
@@ -163,12 +303,26 @@
     return next;
   }
 
+  function setTheme(state, theme) {
+    const next = { ...state, theme };
+    saveState(next);
+    return next;
+  }
+
+  function setReadingMode(state, readingMode) {
+    const next = { ...state, readingMode };
+    saveState(next);
+    return next;
+  }
+
   function resetProgress(state) {
     const next = {
       ...DEFAULT_STATE,
       statuses: {},
       quizRecords: {},
+      questionRecords: {},
       scenarioRecords: {},
+      autoRemoveWrong: state.autoRemoveWrong,
       theme: state.theme,
       readingMode: state.readingMode
     };
@@ -179,10 +333,14 @@
   window.LearningStorage = {
     loadState,
     saveState,
+    getConceptQuizzes,
     getStatus,
     setStatus,
-    recordQuizAnswer,
-    clearQuizAttempt,
+    recordQuestionAnswer,
+    clearQuestionAttempt,
+    setWrongBookMembership,
+    setAutoRemoveWrong,
+    clearAllWrongBook,
     recordScenarioAnswer,
     clearScenarioAnswer,
     resetScenarioProgress,
