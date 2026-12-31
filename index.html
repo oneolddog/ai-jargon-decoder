@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 全景认知与黑话破译学习系统</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部导航栏 -->
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-1.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7Z" />
+              <path d="M9 22h6" />
+              <path d="M10 11h4" />
+              <path d="M12 9v4" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">AI 全景认知与黑话破译</h1>
+            <p class="brand-subtitle">把高冷 AI 专业名词翻译成一听就懂的大白话</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <button type="button" id="themeToggleBtn" class="icon-btn" title="切换浅色/深色护眼模式" aria-label="切换浅色或深色模式">
+            <span id="themeIcon" class="btn-icon" aria-hidden="true"></span>
+            <span id="themeLabel" class="btn-text">深色模式</span>
+          </button>
+          <button type="button" id="resetProgressBtn" class="icon-btn icon-btn-subtle" title="清空本地学习进度与错题记录">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+            <span class="btn-text">重置进度</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <!-- 1. 顶部仪表盘 -->
+      <section class="dashboard" aria-label="学习总进度仪表盘">
+        <div class="dashboard-progress-panel">
+          <div class="progress-header">
+            <div>
+              <span class="eyebrow">学习总览 · 本地自动保存</span>
+              <h2 class="progress-headline">
+                已掌握 <span id="masteredFraction">0 / 0</span> 个核心概念
+              </h2>
+            </div>
+            <div class="progress-percent-wrap">
+              <span id="progressPercent" class="progress-percent">0%</span>
+              <span class="progress-percent-label">掌握度</span>
+            </div>
+          </div>
+
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBarTrack">
+            <div id="progressBarMastered" class="progress-fill-mastered" style="width: 0%"></div>
+            <div id="progressBarFuzzy" class="progress-fill-fuzzy" style="width: 0%"></div>
+          </div>
+
+          <div class="progress-legend">
+            <span class="legend-item"><i class="dot dot-mastered"></i>已掌握</span>
+            <span class="legend-item"><i class="dot dot-fuzzy"></i>有点模糊（算半步）</span>
+            <span class="legend-item"><i class="dot dot-unlearned"></i>待学习</span>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <button type="button" class="stat-card stat-mastered" data-quick-status="mastered">
+            <span class="stat-label">已掌握</span>
+            <strong id="statMastered" class="stat-value">0</strong>
+            <span class="stat-hint">点击筛选</span>
+          </button>
+          <button type="button" class="stat-card stat-fuzzy" data-quick-status="fuzzy">
+            <span class="stat-label">有点模糊</span>
+            <strong id="statFuzzy" class="stat-value">0</strong>
+            <span class="stat-hint">点击复习</span>
+          </button>
+          <button type="button" class="stat-card stat-unlearned" data-quick-status="unlearned">
+            <span class="stat-label">待学习</span>
+            <strong id="statUnlearned" class="stat-value">0</strong>
+            <span class="stat-hint">点击攻克</span>
+          </button>
+          <button type="button" class="stat-card stat-wrong" data-quick-status="wrong">
+            <span class="stat-label">错题记录</span>
+            <strong id="statWrong" class="stat-value">0</strong>
+            <span class="stat-hint">小测待重做</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. 全局实时搜索 + 模块与状态筛选 -->
+      <section class="controls-bar" aria-label="搜索与筛选">
+        <div class="search-row">
+          <div class="search-box">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <input
+              type="text"
+              id="searchInput"
+              class="search-input"
+              placeholder="秒搜中文名、英文名或大白话关键词（例如：RAG、积木、翻书、幻觉）…"
+              autocomplete="off"
+            />
+            <kbd class="search-kbd" id="searchKbd">/</kbd>
+            <button type="button" id="clearSearchBtn" class="clear-search-btn hidden" aria-label="清空搜索">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
+          <div id="resultSummary" class="result-summary">共 0 个词条</div>
+        </div>
+
+        <div class="filter-rows">
+          <div class="filter-group">
+            <span class="filter-group-label">学习模块</span>
+            <div id="categoryFilterList" class="chip-list" role="tablist" aria-label="按模块筛选"></div>
+          </div>
+
+          <div class="filter-group">
+            <span class="filter-group-label">掌握状态</span>
+            <div id="statusFilterList" class="chip-list" role="tablist" aria-label="按掌握状态筛选"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. 学习路径分区卡片容器 -->
+      <section id="conceptSections" class="concept-sections" aria-live="polite"></section>
+
+      <!-- 空状态提示 -->
+      <section id="emptyState" class="empty-state hidden">
+        <div class="empty-icon" aria-hidden="true">🔎</div>
+        <h3>没有找到匹配的词条</h3>
+        <p id="emptyStateDesc">换个大白话关键词，或清空当前的筛选条件试试看。</p>
+        <button type="button" id="clearAllFiltersBtn" class="btn-primary">重置全部筛选</button>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>知识库文件独立存放于 <code>data/concepts.js</code>，随时可直接扩充词条</span>
+        <span>所有学习进度与错题记录仅保存在当前浏览器 <code>localStorage</code></span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 4. 词条详情抽屉 -->
+  <div id="drawerBackdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+  <aside
+    id="conceptDrawer"
+    class="drawer hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="drawerTermTitle"
+  >
+    <div class="drawer-header">
+      <div class="drawer-header-top">
+        <div class="drawer-nav-left">
+          <button type="button" id="drawerBackBtn" class="drawer-back-btn hidden">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+            <span id="drawerBackLabel">返回上一词条</span>
+          </button>
+          <span id="drawerCategoryBadge" class="category-pill">模块</span>
+        </div>
+        <button type="button" id="drawerCloseBtn" class="drawer-close-btn" aria-label="关闭详情抽屉" title="关闭 (Esc)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="drawer-title-group">
+        <h2 id="drawerTermTitle" class="drawer-title">词条名</h2>
+        <p id="drawerEnglish" class="drawer-english">English Name</p>
+      </div>
+
+      <div class="drawer-oneliner-box">
+        <span class="oneliner-tag">一句话破译</span>
+        <p id="drawerOneLiner" class="drawer-oneliner"></p>
+      </div>
+    </div>
+
+    <div id="drawerBody" class="drawer-body">
+      <!-- 大白话入门版 vs 硬核进阶版 一键切换 -->
+      <div class="mode-switch-bar" role="tablist" aria-label="切换解释深度">
+        <button type="button" id="modePlainBtn" class="mode-tab active" role="tab" aria-selected="true" data-mode="plain">
+          <span>💬</span> 大白话入门版
+        </button>
+        <button type="button" id="modeDeepBtn" class="mode-tab" role="tab" aria-selected="false" data-mode="deep">
+          <span>⚙️</span> 硬核进阶版
+        </button>
+      </div>
+
+      <!-- 主解释卡片（根据模式切换内容） -->
+      <div id="primaryExplainCard" class="detail-card detail-card-featured">
+        <div class="detail-card-head">
+          <span id="primaryExplainIcon" class="detail-icon" aria-hidden="true">🍳</span>
+          <h3 id="primaryExplainTitle">生活化类比</h3>
+        </div>
+        <p id="primaryExplainBody" class="detail-text"></p>
+      </div>
+
+      <!-- 为什么重要 / 实际怎么用 -->
+      <div class="detail-card">
+        <div class="detail-card-head">
+          <span class="detail-icon" aria-hidden="true">🎯</span>
+          <h3>为什么重要 · 实战避坑</h3>
+        </div>
+        <p id="drawerPractical" class="detail-text"></p>
+      </div>
+
+      <!-- 常见误区 / 易混淆对比 -->
+      <div class="detail-card detail-card-myth">
+        <div class="detail-card-head">
+          <span class="detail-icon" aria-hidden="true">⚠️</span>
+          <h3>常见误区 · 易混淆辨析</h3>
+        </div>
+        <p id="drawerMyth" class="detail-text"></p>
+      </div>
+
+      <!-- 关联概念跳转 -->
+      <div class="detail-section">
+        <div class="section-mini-head">
+          <h3>🔗 关联概念（点击直达）</h3>
+        </div>
+        <div id="drawerRelatedList" class="related-tags"></div>
+      </div>
+
+      <!-- 随堂小测 -->
+      <div class="quiz-card">
+        <div class="quiz-head">
+          <div>
+            <span class="quiz-badge">随堂小测</span>
+            <h3 class="quiz-title">检验一下是不是真懂了</h3>
+          </div>
+          <span id="quizStatusPill" class="quiz-status-pill hidden"></span>
+        </div>
+
+        <p id="quizQuestion" class="quiz-question"></p>
+        <div id="quizOptions" class="quiz-options"></div>
+
+        <div id="quizFeedback" class="quiz-feedback hidden">
+          <div id="quizFeedbackTitle" class="quiz-feedback-title"></div>
+          <p id="quizExplanation" class="quiz-explanation"></p>
+          <div class="quiz-feedback-actions">
+            <button type="button" id="quizRetryBtn" class="btn-ghost-sm">再测一次</button>
+            <button type="button" id="quizQuickMasterBtn" class="btn-success-sm hidden">顺手标记为「已掌握」</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部固定学习状态栏 -->
+    <div class="drawer-footer">
+      <span class="drawer-footer-label">当前掌握程度</span>
+      <div class="status-btn-group" role="group" aria-label="标记学习状态">
+        <button type="button" class="status-action-btn" data-set-status="unlearned">
+          <i class="dot dot-unlearned"></i> 待学习
+        </button>
+        <button type="button" class="status-action-btn" data-set-status="fuzzy">
+          <i class="dot dot-fuzzy"></i> 有点模糊
+        </button>
+        <button type="button" class="status-action-btn" data-set-status="mastered">
+          <i class="dot dot-mastered"></i> 已掌握
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 轻提示 Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- 独立数据文件优先加载，确保数据与视图完全解耦 -->
+  <script src="data/concepts.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
