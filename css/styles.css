@@ -41,6 +41,10 @@
   --cat-amber-bg: rgba(201, 122, 22, 0.11);
   --cat-rose: #c7466b;
   --cat-rose-bg: rgba(199, 70, 107, 0.1);
+  --cat-violet: #7c4dff;
+  --cat-violet-bg: rgba(124, 77, 255, 0.1);
+  --cat-sky: #0b84c6;
+  --cat-sky-bg: rgba(11, 132, 198, 0.1);
 
   --oneliner-bg: #f3f6ff;
   --oneliner-border: #dce5ff;
@@ -103,6 +107,10 @@
   --cat-amber-bg: rgba(240, 170, 71, 0.14);
   --cat-rose: #f07699;
   --cat-rose-bg: rgba(240, 118, 153, 0.14);
+  --cat-violet: #a78bfa;
+  --cat-violet-bg: rgba(167, 139, 250, 0.15);
+  --cat-sky: #38bdf8;
+  --cat-sky-bg: rgba(56, 189, 248, 0.14);
 
   --oneliner-bg: rgba(108, 150, 255, 0.1);
   --oneliner-border: rgba(108, 150, 255, 0.25);
@@ -635,6 +643,8 @@ button {
 .accent-teal { color: var(--cat-teal); background: var(--cat-teal-bg); }
 .accent-amber { color: var(--cat-amber); background: var(--cat-amber-bg); }
 .accent-rose { color: var(--cat-rose); background: var(--cat-rose-bg); }
+.accent-violet { color: var(--cat-violet); background: var(--cat-violet-bg); }
+.accent-sky { color: var(--cat-sky); background: var(--cat-sky-bg); }
 
 .module-title {
   margin: 0;
