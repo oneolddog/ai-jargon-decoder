@@ -33,6 +33,10 @@
           <button type="button" id="navAdvisorBtn" class="nav-switch-btn" role="tab" aria-selected="false" data-switch-view="advisor">
             <span>🧭</span> 方案选型
           </button>
+          <button type="button" id="navQuizBtn" class="nav-switch-btn" role="tab" aria-selected="false" data-switch-view="quiz">
+            <span>🎯</span> 综合刷题
+            <span id="navWrongBadge" class="nav-badge hidden" title="待消灭错题数">0</span>
+          </button>
         </nav>
 
         <div class="topbar-actions">
@@ -221,6 +225,55 @@
           <div id="matrixMobileContainer" class="matrix-mobile-only"></div>
         </section>
       </div>
+
+      <!-- ==================== 视图三：综合刷题与错题本 ==================== -->
+      <div id="quizView" class="quiz-view hidden">
+        <section class="advisor-hero">
+          <div class="advisor-hero-main">
+            <span class="eyebrow">题目与选项双重打乱 · 彻底防背位置</span>
+            <h2 class="advisor-hero-title">🎯 综合刷题与错题本</h2>
+            <p class="advisor-hero-desc">
+              把所有词条的直觉理解题、易混淆辨析题、实战避坑题打通混刷！做错的题自动进入错题本，随时重刷消灭，还能一键跳回对应词条补课。
+            </p>
+            <div class="advisor-quick-actions">
+              <button type="button" id="startRandom10Btn" class="btn-primary btn-sm">🎲 随机抽 10 题快测</button>
+              <button type="button" id="startWrongBookBtn" class="btn-ghost-sm">
+                📕 只刷错题本 (<span id="wrongBtnBadge">0</span>)
+              </button>
+            </div>
+          </div>
+
+          <div class="advisor-score-card">
+            <div class="qb-stats-trio">
+              <div>
+                <span class="stat-label">题库总量</span>
+                <strong id="quizBankTotalCount" class="advisor-score-val">0 题</strong>
+              </div>
+              <div>
+                <span class="stat-label">已答对</span>
+                <strong id="quizBankCorrectCount" class="advisor-score-val score-green">0 题</strong>
+              </div>
+              <div>
+                <span class="stat-label">待消灭错题</span>
+                <strong id="quizBankWrongCount" class="advisor-score-val score-red">0 题</strong>
+              </div>
+            </div>
+            <label class="qb-toggle-label">
+              <input type="checkbox" id="autoRemoveWrongToggle" checked />
+              <span>错题再做对 1 次后自动移出错题本</span>
+            </label>
+          </div>
+        </section>
+
+        <section class="controls-bar qb-cat-bar" aria-label="按模块专项刷题">
+          <div class="filter-group">
+            <span class="filter-group-label">专项抽题</span>
+            <div id="categoryQuizChips" class="chip-list"></div>
+          </div>
+        </section>
+
+        <section id="quizSessionContainer" class="qb-session-wrap" aria-live="polite"></section>
+      </div>
     </main>
 
     <footer class="site-footer">
@@ -290,6 +343,15 @@
         <p id="primaryExplainBody" class="detail-text"></p>
       </div>
 
+      <!-- 真实对话 / 案例演示（深度升级词条展示） -->
+      <div id="drawerExampleCard" class="detail-card detail-card-example hidden">
+        <div class="detail-card-head">
+          <span class="detail-icon" aria-hidden="true">💡</span>
+          <h3>真实案例演示 · 一眼秒懂</h3>
+        </div>
+        <p id="drawerExample" class="detail-text"></p>
+      </div>
+
       <!-- 为什么重要 / 实际怎么用 -->
       <div class="detail-card">
         <div class="detail-card-head">
@@ -316,15 +378,17 @@
         <div id="drawerRelatedList" class="related-tags"></div>
       </div>
 
-      <!-- 随堂小测 -->
+      <!-- 随堂小测（支持一词多题切换） -->
       <div class="quiz-card">
         <div class="quiz-head">
           <div>
-            <span class="quiz-badge">随堂小测</span>
+            <span id="quizBadgeLabel" class="quiz-badge">随堂小测</span>
             <h3 class="quiz-title">检验一下是不是真懂了</h3>
           </div>
           <span id="quizStatusPill" class="quiz-status-pill hidden"></span>
         </div>
+
+        <div id="drawerQuizTabs" class="drawer-quiz-tabs hidden" role="tablist" aria-label="切换本词条小测题目"></div>
 
         <p id="quizQuestion" class="quiz-question"></p>
         <div id="quizOptions" class="quiz-options"></div>
@@ -365,6 +429,7 @@
   <script src="data/scenarios.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/simulator.js"></script>
+  <script src="js/quizbank.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
